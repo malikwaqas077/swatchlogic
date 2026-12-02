@@ -1,0 +1,141 @@
+# SwatchLogic rule base.
+# Every rule records where the knowledge came from. Sources are invented for
+# the demonstrator; in a real KTP they would be knowledge-capture sessions with
+# named roles on the shop floor and in the sales office.
+#
+# Fields available in a "pre" rule: product, fabric, finish, designs, qty,
+# lead_days, repeat_w, repeat_h, customer_tier, fabric_pile, fabric_fray,
+# fabric_sheer, is_wallcovering, fabric_gsm, min_repeat_fraction
+# "post" rules also see: cards, binding, swatch_w, swatch_h, per_card, weight_kg
+
+# ---- derive the edge finish when the customer has not specified one --------
+- id: R01
+  title: Wallcoverings are guillotined
+  kind: set
+  when: finish == 'auto' and is_wallcovering
+  set: {finish: "'guillotine'"}
+  source: Cutting room lead, capture session 1
+  added: "2022-03-14"
+- id: R02
+  title: Pile fabrics get an overlocked edge
+  kind: set
+  when: finish == 'auto' and fabric_pile
+  set: {finish: "'overlocked'"}
+  source: Finishing supervisor, capture session 2
+  added: "2022-03-21"
+- id: R03
+  title: Faux leather is guillotined
+  kind: set
+  when: finish == 'auto' and fabric == 'faux_leather'
+  set: {finish: "'guillotine'"}
+  source: Finishing supervisor, capture session 2
+  added: "2022-03-21"
+- id: R04
+  title: Fraying fabrics are fused
+  kind: set
+  when: finish == 'auto' and fabric_fray >= 2
+  set: {finish: "'fused'"}
+  source: Finishing supervisor, capture session 2
+  added: "2022-03-21"
+- id: R05
+  title: Everything else is pinked
+  kind: set
+  when: finish == 'auto'
+  set: {finish: "'pinked'"}
+  source: Standard costing sheet v7
+  added: "2022-03-21"
+- id: R06
+  title: Premium customers see a full pattern repeat
+  kind: set
+  when: customer_tier == 'premium'
+  set: {min_repeat_fraction: "1.0"}
+  source: Sales director, capture session 4
+  added: "2022-05-02"
+
+# ---- hard rules -------------------------------------------------------------
+- id: R10
+  title: Pile fabrics are never pinked
+  kind: block
+  when: fabric_pile and finish == 'pinked'
+  message: Pinked velvet and chenille shed pile inside the book. Use an overlocked edge.
+  fix: {finish: overlocked}
+  source: Finishing supervisor, after the 2023 remake review
+  added: "2023-06-12"
+- id: R11
+  title: Wallcoverings must be guillotined
+  kind: block
+  when: is_wallcovering and finish != 'guillotine'
+  message: Paper and vinyl cannot be sewn or pinked cleanly.
+  fix: {finish: guillotine}
+  source: Cutting room lead, capture session 1
+  added: "2022-03-14"
+- id: R12
+  title: No overlocking on faux leather
+  kind: block
+  when: fabric == 'faux_leather' and finish == 'overlocked'
+  message: Needle holes tear the coated face. Guillotine instead.
+  fix: {finish: guillotine}
+  source: Finishing supervisor, capture session 2
+  added: "2022-03-21"
+- id: R13
+  title: Wallcovering books only
+  kind: block
+  when: product == 'pattern_book' and not is_wallcovering
+  message: Pattern books are built around 530 mm wallcovering widths. Use a swatch book for fabrics.
+  source: Production manager, capture session 3
+  added: "2022-04-04"
+
+# ---- soft rules (sign-off needed) -----------------------------------------
+- id: R20
+  title: Short run
+  kind: warn
+  when: qty < 25 and product in ['swatch_book', 'pattern_book']
+  message: Under 25 books the set-up time dominates the price. Confirm the customer accepts the unit cost.
+  source: Sales office, capture session 4
+  added: "2022-05-02"
+- id: R21
+  title: Rush job
+  kind: warn
+  when: lead_days < 10
+  message: Under 10 working days needs the production planner to confirm a slot.
+  source: Production planner, capture session 5
+  added: "2022-05-16"
+- id: R22
+  title: Heavy book
+  kind: warn
+  stage: post
+  when: weight_kg > 2.5
+  message: Over 2.5 kg the book needs a carton upgrade and two-person lifting for pallets.
+  source: Despatch, capture session 6
+  added: "2022-06-01"
+- id: R23
+  title: Very large range
+  kind: warn
+  stage: post
+  when: designs > 120
+  message: Consider splitting the range into two volumes so each stays easy to handle.
+  source: Sales director, capture session 4
+  added: "2022-05-02"
+
+# ---- price rules ------------------------------------------------------------
+- id: R30
+  title: Rush surcharge
+  kind: price
+  when: lead_days < 10
+  adjust: {pct: 15}
+  source: Commercial manager, pricing policy 2022
+  added: "2022-05-16"
+- id: R31
+  title: Sheer fabrics need a white interleaf
+  kind: price
+  when: fabric_sheer
+  adjust: {per_swatch: 0.06}
+  source: Finishing supervisor, capture session 2
+  added: "2022-03-21"
+- id: R32
+  title: Minimum margin
+  kind: price
+  when: "True"
+  adjust: {floor_margin: 0.18}
+  source: Commercial manager, pricing policy 2022
+  added: "2022-05-16"
